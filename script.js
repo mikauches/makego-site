@@ -7,18 +7,19 @@
   const copyButton = document.getElementById('copy-domain');
   const toast = document.getElementById('toast');
   const year = document.getElementById('year');
+  const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   let toastTimer;
 
   if (year) year.textContent = String(new Date().getFullYear());
 
-  // Header changes only after the visitor scrolls; no scroll polling is used.
+  // Шапка меняется только после прокрутки.
   const updateHeader = () => {
     if (header) header.classList.toggle('is-scrolled', window.scrollY > 24);
   };
   updateHeader();
   window.addEventListener('scroll', updateHeader, { passive: true });
 
-  // Accessible mobile navigation.
+  // Мобильная навигация.
   const closeMenu = () => {
     if (!menuButton || !nav) return;
     nav.classList.remove('is-open');
@@ -47,10 +48,9 @@
     });
   }
 
-  // Progressive reveal enhancement: content is visible by default.
-  // Only enable the hidden animation state after IntersectionObserver is ready.
+  // Появление блоков при прокрутке. Контент виден по умолчанию;
+  // скрытое состояние включается только когда IntersectionObserver доступен.
   const revealItems = document.querySelectorAll('.reveal');
-  const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   if ('IntersectionObserver' in window && !reduceMotion && revealItems.length) {
     try {
@@ -63,14 +63,9 @@
         });
       }, { threshold: 0.12, rootMargin: '0px 0px -35px 0px' });
 
-      // Register every target before enabling the hidden animation state.
-      // IntersectionObserver callbacks run asynchronously, so their first
-      // visibility updates arrive after this synchronous setup has finished.
-      // If observing any target fails, the catch block keeps the page visible.
       revealItems.forEach((item) => observer.observe(item));
       document.documentElement.classList.add('has-reveal-motion');
     } catch (error) {
-      // If animation setup fails for any reason, never leave page content hidden.
       document.documentElement.classList.remove('has-reveal-motion');
       revealItems.forEach((item) => item.classList.add('is-visible'));
     }
@@ -78,6 +73,39 @@
     revealItems.forEach((item) => item.classList.add('is-visible'));
   }
 
+  // Текстовая «перетасовка» символов при наведении на словесный знак.
+  const shuffleGlyphs = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ#%&*+·—';
+  document.querySelectorAll('[data-shuffle]').forEach((el) => {
+    const original = el.textContent;
+    let frame = 0;
+    let rafId = 0;
+
+    const run = () => {
+      frame += 1;
+      const settled = Math.floor(frame / 2.4);
+      let out = '';
+      for (let i = 0; i < original.length; i += 1) {
+        const ch = original[i];
+        if (ch === ' ' || ch === '.') { out += ch; continue; }
+        out += i < settled ? ch : shuffleGlyphs[Math.floor(Math.random() * shuffleGlyphs.length)];
+      }
+      el.textContent = out;
+      if (settled < original.length) {
+        rafId = window.requestAnimationFrame(run);
+      } else {
+        el.textContent = original;
+      }
+    };
+
+    el.addEventListener('mouseenter', () => {
+      if (reduceMotion) return;
+      window.cancelAnimationFrame(rafId);
+      frame = 0;
+      rafId = window.requestAnimationFrame(run);
+    });
+  });
+
+  // Копирование домена в буфер обмена.
   const showToast = (message) => {
     if (!toast) return;
     toast.textContent = message;
